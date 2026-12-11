@@ -1,6 +1,8 @@
 {
 	lib,
 	rustPlatform,
+	stdenv,
+	mesa,
 	fetchFromGitHub,
 	makeWrapper,
 	pkg-config,
@@ -23,6 +25,7 @@
 let
 	release = builtins.fromJSON (builtins.readFile ./source.json);
 	gui = package == "nixbox";
+	lavapipeIcd = "${mesa}/share/vulkan/icd.d/lvp_icd.${stdenv.hostPlatform.parsed.cpu.name}.json";
 	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else "nb";
 	limitBuildJobs = ''
 		if (( NIX_BUILD_CORES > ${toString buildJobs} )); then
@@ -41,7 +44,7 @@ in
 assert lib.assertMsg (builtins.isInt buildJobs && buildJobs > 0)
 	"NixBox buildJobs must be a positive integer";
 assert builtins.elem package [ "nixbox" "nixbox-tui" "nixbox-cli" ];
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage ({
 	pname = package;
 	inherit (release) version;
 	src = fetchFromGitHub {
@@ -75,6 +78,7 @@ rustPlatform.buildRustPackage {
 				}
 		done
 		${lib.optionalString gui ''
+			test -r ${lib.escapeShellArg lavapipeIcd}
 			install -Dm644 assets/nixbox.svg "$out/share/icons/hicolor/scalable/apps/nixbox.svg"
 			install -Dm644 assets/nixbox.desktop.in "$out/share/applications/nixbox.desktop"
 			substituteInPlace "$out/share/applications/nixbox.desktop" \
@@ -94,4 +98,7 @@ rustPlatform.buildRustPackage {
 		mainProgram = binary;
 		platforms = [ "x86_64-linux" "aarch64-linux" ] ++ lib.optional (!gui) "aarch64-darwin";
 	};
-}
+} // lib.optionalAttrs gui {
+	# The renderer uses option_env!, so this must be set at compile time.
+	NIXBOX_LAVAPIPE_ICD = lavapipeIcd;
+})
