@@ -82,13 +82,17 @@ def main():
     ], text=True))
     source = Path(fetched["storePath"])
     manifest = tomllib.loads((source / "Cargo.toml").read_text())
-    if manifest["workspace"]["package"]["version"] != version:
+    workspace_package = manifest["workspace"]["package"]
+    if workspace_package["version"] != version:
         raise RuntimeError("Fetched source version does not match the release")
+    license_id = workspace_package.get("license")
+    if license_id not in ("Apache-2.0", "GPL-3.0-or-later"):
+        raise RuntimeError(f"Unsupported NixBox release license: {license_id!r}")
     lock_bytes = (source / "Cargo.lock").read_bytes()
     lock = tomllib.loads(lock_bytes.decode())
     if any(p.get("source", "").startswith("git+") for p in lock["package"]):
         raise RuntimeError("New Git dependencies require explicit cargoLock.outputHashes; update packaging before proceeding")
-    updated = {"version": version, "rev": revision, "hash": fetched["hash"]}
+    updated = {"version": version, "rev": revision, "hash": fetched["hash"], "license": license_id}
     (PACKAGE / "Cargo.lock").write_bytes(lock_bytes)
     (PACKAGE / "source.json").write_text(json.dumps(updated, indent=2) + "\n")
 

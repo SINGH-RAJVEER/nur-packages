@@ -22,6 +22,10 @@
 }:
 let
 	release = builtins.fromJSON (builtins.readFile ./source.json);
+	licensesBySpdx = {
+		"Apache-2.0" = lib.licenses.asl20;
+		"GPL-3.0-or-later" = lib.licenses.gpl3Plus;
+	};
 	gui = package == "nixbox";
 	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else "nb";
 	limitBuildJobs = ''
@@ -90,7 +94,7 @@ rustPlatform.buildRustPackage {
 			else "Command-line package manager for NixOS and Home Manager";
 		homepage = "https://github.com/SINGH-RAJVEER/nixbox";
 		changelog = "https://github.com/SINGH-RAJVEER/nixbox/blob/${release.rev}/docs/RELEASE_NOTES.md";
-		license = lib.licenses.asl20;
+		license = licensesBySpdx.${release.license} or (throw "Unsupported NixBox release license: ${release.license}");
 		mainProgram = binary;
 		platforms = [ "x86_64-linux" "aarch64-linux" ] ++ lib.optional (!gui) "aarch64-darwin";
 	};
