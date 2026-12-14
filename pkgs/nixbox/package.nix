@@ -27,7 +27,7 @@ let
 		"GPL-3.0-or-later" = lib.licenses.gpl3Plus;
 	};
 	gui = package == "nixbox";
-	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else "nb";
+	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else release.cliBin;
 	limitBuildJobs = ''
 		if (( NIX_BUILD_CORES > ${toString buildJobs} )); then
 			export NIX_BUILD_CORES=${toString buildJobs}

@@ -88,11 +88,16 @@ def main():
     license_id = workspace_package.get("license")
     if license_id not in ("Apache-2.0", "GPL-3.0-or-later"):
         raise RuntimeError(f"Unsupported NixBox release license: {license_id!r}")
+    cli_manifest = tomllib.loads((source / "crates/nixbox-cli/Cargo.toml").read_text())
+    cli_bins = cli_manifest.get("bin", [])
+    if len(cli_bins) != 1 or cli_bins[0].get("name") not in ("nb", "nixbox-cli"):
+        raise RuntimeError("Unexpected NixBox CLI binary; update packaging before proceeding")
+    cli_bin = cli_bins[0]["name"]
     lock_bytes = (source / "Cargo.lock").read_bytes()
     lock = tomllib.loads(lock_bytes.decode())
     if any(p.get("source", "").startswith("git+") for p in lock["package"]):
         raise RuntimeError("New Git dependencies require explicit cargoLock.outputHashes; update packaging before proceeding")
-    updated = {"version": version, "rev": revision, "hash": fetched["hash"], "license": license_id}
+    updated = {"version": version, "rev": revision, "hash": fetched["hash"], "license": license_id, "cliBin": cli_bin}
     (PACKAGE / "Cargo.lock").write_bytes(lock_bytes)
     (PACKAGE / "source.json").write_text(json.dumps(updated, indent=2) + "\n")
 
