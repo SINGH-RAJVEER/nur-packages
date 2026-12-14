@@ -22,8 +22,13 @@
 }:
 let
 	release = builtins.fromJSON (builtins.readFile ./source.json);
+	licensesBySpdx = {
+		"Apache-2.0" = lib.licenses.asl20;
+		"GPL-3.0-or-later" = lib.licenses.gpl3Plus;
+	};
 	gui = package == "nixbox";
-	binary = if gui then "nixbox-gui" else if package == "nixbox-tui" then "nixbox" else "nb";
+	binaries = if gui then [ "nixbox-gui" ] else if package == "nixbox-tui" then [ "nixbox" ] else release.cliBins;
+	binary = builtins.head binaries;
 	limitBuildJobs = ''
 		if (( NIX_BUILD_CORES > ${toString buildJobs} )); then
 			export NIX_BUILD_CORES=${toString buildJobs}
@@ -68,7 +73,7 @@ rustPlatform.buildRustPackage {
 	buildInputs = [ aws-lc ] ++ lib.optionals gui (guiLibraries ++ [ fontconfig freetype ]);
 
 	postInstall = ''
-		for executable in ${binary}; do
+		for executable in ${lib.escapeShellArgs binaries}; do
 			wrapProgram "$out/bin/$executable" \
 				--prefix PATH : ${lib.makeBinPath [ gh git jujutsu nix ]}${
 					lib.optionalString gui " --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath guiLibraries}"
@@ -90,7 +95,7 @@ rustPlatform.buildRustPackage {
 			else "Command-line package manager for NixOS and Home Manager";
 		homepage = "https://github.com/SINGH-RAJVEER/nixbox";
 		changelog = "https://github.com/SINGH-RAJVEER/nixbox/blob/${release.rev}/docs/RELEASE_NOTES.md";
-		license = lib.licenses.asl20;
+		license = licensesBySpdx.${release.license} or (throw "Unsupported NixBox release license: ${release.license}");
 		mainProgram = binary;
 		platforms = [ "x86_64-linux" "aarch64-linux" ] ++ lib.optional (!gui) "aarch64-darwin";
 	};
