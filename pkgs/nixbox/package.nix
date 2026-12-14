@@ -19,9 +19,11 @@
 	nix,
 	package ? "nixbox",
 	buildJobs ? 2,
+	releaseDir ? ./.,
+	channel ? "stable",
 }:
 let
-	release = builtins.fromJSON (builtins.readFile ./source.json);
+	release = builtins.fromJSON (builtins.readFile (releaseDir + "/source.json"));
 	licensesBySpdx = {
 		"Apache-2.0" = lib.licenses.asl20;
 		"GPL-3.0-or-later" = lib.licenses.gpl3Plus;
@@ -47,7 +49,7 @@ assert lib.assertMsg (builtins.isInt buildJobs && buildJobs > 0)
 	"NixBox buildJobs must be a positive integer";
 assert builtins.elem package [ "nixbox" "nixbox-tui" "nixbox-cli" ];
 rustPlatform.buildRustPackage {
-	pname = package;
+	pname = package + lib.optionalString (channel == "nightly") "-nightly";
 	inherit (release) version;
 	src = fetchFromGitHub {
 		owner = "SINGH-RAJVEER";
@@ -56,7 +58,7 @@ rustPlatform.buildRustPackage {
 	};
 
 	# A local lock file keeps restricted NUR evaluation independent of fetching.
-	cargoLock.lockFile = ./Cargo.lock;
+	cargoLock.lockFile = releaseDir + "/Cargo.lock";
 	preBuild = limitBuildJobs;
 	preCheck = limitBuildJobs;
 	useNextest = true;
